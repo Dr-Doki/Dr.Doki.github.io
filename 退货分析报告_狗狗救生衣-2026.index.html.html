@@ -1,0 +1,1426 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>亚马逊FBA退货分析报告 — 狗狗救生衣</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --primary: #2F5496; --primary-light: #4472C4; --primary-bg: #D6E4F0;
+  --danger: #FF4444; --danger-bg: #FFC7CE; --danger-text: #9C0006;
+  --warning: #ED7D31; --warning-bg: #FFEB9C; --warning-text: #9C6500;
+  --success: #00A651; --success-bg: #C6EFCE; --success-text: #006100;
+  --gray-50: #FAFAFA; --gray-100: #F5F5F5; --gray-200: #E8E8E8;
+  --gray-300: #D0D0D0; --gray-600: #666; --gray-800: #333;
+  --card-shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans SC', 'Microsoft YaHei', sans-serif; background: var(--gray-100); color: var(--gray-800); line-height: 1.6; }
+.container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+
+/* Header */
+.report-header { background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%); color: white; border-radius: 12px; padding: 30px 40px; margin-bottom: 24px; box-shadow: var(--card-shadow); }
+.report-header h1 { font-size: 26px; font-weight: 700; margin-bottom: 8px; }
+.report-header .subtitle { font-size: 14px; opacity: 0.85; }
+
+/* Section */
+.section { background: white; border-radius: 12px; padding: 28px; margin-bottom: 24px; box-shadow: var(--card-shadow); }
+.section-title { font-size: 20px; font-weight: 700; color: var(--primary); margin-bottom: 20px; padding-bottom: 12px; border-bottom: 2px solid var(--primary-bg); display: flex; align-items: center; gap: 8px; }
+.section-title::before { content: ''; width: 4px; height: 24px; background: var(--primary); border-radius: 2px; }
+
+/* KPI Cards */
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; margin-bottom: 8px; }
+.kpi-card { background: var(--gray-50); border-radius: 10px; padding: 20px; border: 1px solid var(--gray-200); transition: transform 0.2s, box-shadow 0.2s; }
+.kpi-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+.kpi-label { font-size: 13px; color: var(--gray-600); margin-bottom: 6px; }
+.kpi-value { font-size: 28px; font-weight: 700; color: var(--primary); }
+.kpi-value.danger { color: var(--danger); }
+.kpi-value.warning { color: var(--warning); }
+.kpi-value.success { color: var(--success); }
+.kpi-sub { font-size: 12px; color: var(--gray-600); margin-top: 4px; }
+
+/* Table */
+.table-wrapper { overflow-x: auto; border-radius: 8px; border: 1px solid var(--gray-200); }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+thead th { background: var(--primary); color: white; padding: 12px 14px; text-align: center; font-weight: 600; white-space: nowrap; position: sticky; top: 0; }
+tbody td { padding: 10px 14px; text-align: center; border-bottom: 1px solid var(--gray-200); }
+tbody tr:nth-child(even) { background: var(--gray-50); }
+tbody tr:hover { background: var(--primary-bg); }
+tbody td:first-child { text-align: left; }
+tfoot td { background: #FFE699; font-weight: 700; padding: 10px 14px; text-align: center; border-top: 2px solid var(--gray-300); }
+tfoot td:first-child { text-align: left; }
+
+/* Badges */
+.badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; }
+.badge-high { background: var(--danger-bg); color: var(--danger-text); }
+.badge-medium { background: var(--warning-bg); color: var(--warning-text); }
+.badge-low { background: var(--success-bg); color: var(--success-text); }
+.badge-p0 { background: var(--danger); color: white; }
+.badge-p1 { background: var(--warning); color: white; }
+.badge-p2 { background: var(--primary-light); color: white; }
+.badge-p3 { background: var(--success); color: white; }
+
+/* Heatmap cells */
+.cell-high { background: var(--danger-bg); font-weight: 600; }
+.cell-mid { background: var(--warning-bg); }
+.cell-low { background: var(--primary-bg); }
+
+/* Charts */
+.chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin: 20px 0; }
+.chart-box { background: var(--gray-50); border-radius: 8px; padding: 16px; border: 1px solid var(--gray-200); }
+.chart-box h3 { font-size: 14px; color: var(--gray-600); margin-bottom: 12px; text-align: center; }
+.chart-container { position: relative; height: 280px; }
+
+/* Product detail */
+.prod-card { border: 1px solid var(--gray-200); border-radius: 10px; overflow: hidden; margin-bottom: 20px; }
+.prod-header { padding: 14px 20px; color: white; font-weight: 700; font-size: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+.prod-header.bg-high { background: linear-gradient(135deg, #c0392b, #e74c3c); }
+.prod-header.bg-medium { background: linear-gradient(135deg, #d68910, #f39c12); }
+.prod-header.bg-low { background: linear-gradient(135deg, #27ae60, #2ecc71); }
+.prod-body { padding: 20px; }
+.sub-section-label { font-size: 14px; font-weight: 600; color: var(--primary); margin: 16px 0 8px; }
+
+/* Suggestions */
+.suggestion-card { border-left: 4px solid; border-radius: 0 8px 8px 0; padding: 16px 20px; margin-bottom: 12px; background: var(--gray-50); }
+.suggestion-card.p0 { border-color: var(--danger); }
+.suggestion-card.p1 { border-color: var(--warning); }
+.suggestion-card.p2 { border-color: var(--primary-light); }
+.suggestion-card.p3 { border-color: var(--success); }
+.suggestion-header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+.suggestion-title { font-size: 15px; font-weight: 700; }
+.suggestion-desc { font-size: 13px; color: var(--gray-600); margin-bottom: 8px; }
+.suggestion-action { font-size: 13px; color: var(--gray-800); background: white; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--gray-200); }
+.suggestion-meta { display: flex; gap: 16px; margin-top: 8px; font-size: 12px; color: var(--gray-600); }
+
+/* Notes */
+.note-item { background: var(--gray-50); border-radius: 6px; padding: 10px 14px; margin-bottom: 8px; border-left: 3px solid var(--primary-light); }
+.note-meta { font-size: 12px; color: var(--gray-600); margin-bottom: 4px; }
+.note-text { font-size: 13px; color: var(--gray-800); word-break: break-word; }
+
+/* Tabs */
+.tabs { display: flex; gap: 4px; margin-bottom: 16px; flex-wrap: wrap; }
+.tab { padding: 8px 20px; border-radius: 8px 8px 0 0; cursor: pointer; font-size: 14px; font-weight: 600; background: var(--gray-200); color: var(--gray-600); border: none; transition: all 0.2s; }
+.tab.active { background: var(--primary); color: white; }
+.tab:hover:not(.active) { background: var(--gray-300); }
+
+/* Footer */
+.footer { text-align: center; padding: 20px; color: var(--gray-600); font-size: 13px; }
+
+/* Responsive */
+@media (max-width: 768px) {
+  .chart-grid { grid-template-columns: 1fr; }
+  .container { padding: 12px; }
+  .section { padding: 16px; }
+  .report-header { padding: 20px; }
+  .report-header h1 { font-size: 20px; }
+}
+
+/* Collapsible */
+.collapsible-content { display: none; }
+.collapsible-content.show { display: block; }
+.collapsible-toggle { cursor: pointer; user-select: none; }
+.collapsible-toggle::after { content: '▼'; font-size: 12px; margin-left: 8px; transition: transform 0.2s; }
+.collapsible-toggle.collapsed::after { transform: rotate(-90deg); }
+</style>
+</head>
+<body>
+<div class="container">
+
+<div class="report-header">
+  <h1>亚马逊FBA退货分析报告 — 狗狗救生衣类目</h1>
+  <div class="subtitle">数据源：退货(FBA)订单导出 | 总退货记录：1484条 | 总销量：12332件 | 整体退货率：12.03% | 涉及产品：5款 | 尺码：XS-XL</div>
+</div>
+
+<!-- KPI Overview -->
+<div class="section">
+  <div class="section-title">关键指标总览</div>
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">总退货记录</div>
+      <div class="kpi-value">1484</div>
+      <div class="kpi-sub">条退货记录</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">总销量</div>
+      <div class="kpi-value">12,332</div>
+      <div class="kpi-sub">件</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">整体退货率</div>
+      <div class="kpi-value danger">12.03%</div>
+      <div class="kpi-sub">退货/销量</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">尺码问题退货</div>
+      <div class="kpi-value warning">972</div>
+      <div class="kpi-sub">占比65.5% (太大+太小)</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">首要退货原因</div>
+      <div class="kpi-value" style="font-size:18px;">服装-太小</div>
+      <div class="kpi-sub">631条 (42.5%)</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">退货率最高产品</div>
+      <div class="kpi-value danger" style="font-size:18px;">TC1014</div>
+      <div class="kpi-sub">退货率13.36%</div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts -->
+<div class="section">
+  <div class="section-title">可视化分析</div>
+  <div class="chart-grid">
+    <div class="chart-box">
+      <h3>各产品退货率对比</h3>
+      <div class="chart-container"><canvas id="chartRate"></canvas></div>
+    </div>
+    <div class="chart-box">
+      <h3>各产品退货量 vs 销量</h3>
+      <div class="chart-container"><canvas id="chartVolume"></canvas></div>
+    </div>
+  </div>
+  <div class="chart-grid">
+    <div class="chart-box">
+      <h3>退货原因分布 (Top 10)</h3>
+      <div class="chart-container"><canvas id="chartReason"></canvas></div>
+    </div>
+    <div class="chart-box">
+      <h3>各尺码退货量 (太大 vs 太小)</h3>
+      <div class="chart-container"><canvas id="chartSize"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- Product Return Rate Ranking -->
+<div class="section">
+  <div class="section-title">各产品退货率汇总（含销量数据）</div>
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>排名</th><th>产品</th><th>销量(件)</th><th>退货数</th><th>退货率(%)</th>
+          <th>占总退货(%)</th><th>太大退货</th><th>太小退货</th><th>尺码问题占比(%)</th><th>首要退货原因</th><th>风险</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>1</td><td><strong>TC1014</strong></td>
+          <td>277</td><td>37</td>
+          <td class="cell-high">13.36%</td>
+          <td>2.5%</td>
+          <td>7</td><td>17</td>
+          <td>64.9%</td>
+          <td style="font-size:12px;">APPAREL_TOO_SMALL(服装-太小)</td>
+          <td><span class="badge badge-high">高</span></td>
+        </tr>
+        <tr>
+          <td>2</td><td><strong>TC1010</strong></td>
+          <td>9,063</td><td>1140</td>
+          <td class="cell-high">12.58%</td>
+          <td>76.8%</td>
+          <td>244</td><td>491</td>
+          <td>64.5%</td>
+          <td style="font-size:12px;">APPAREL_TOO_SMALL(服装-太小)</td>
+          <td><span class="badge badge-high">高</span></td>
+        </tr>
+        <tr>
+          <td>3</td><td><strong>TC1017</strong></td>
+          <td>479</td><td>50</td>
+          <td class="cell-mid">10.44%</td>
+          <td>3.4%</td>
+          <td>16</td><td>15</td>
+          <td>62.0%</td>
+          <td style="font-size:12px;">APPAREL_TOO_LARGE(服装-太大)</td>
+          <td><span class="badge badge-medium">中</span></td>
+        </tr>
+        <tr>
+          <td>4</td><td><strong>TC1006</strong></td>
+          <td>2,262</td><td>232</td>
+          <td class="cell-mid">10.26%</td>
+          <td>15.6%</td>
+          <td>68</td><td>97</td>
+          <td>71.1%</td>
+          <td style="font-size:12px;">APPAREL_TOO_SMALL(服装-太小)</td>
+          <td><span class="badge badge-medium">中</span></td>
+        </tr>
+        <tr>
+          <td>5</td><td><strong>TC1045</strong></td>
+          <td>251</td><td>25</td>
+          <td class="cell-low">9.96%</td>
+          <td>1.7%</td>
+          <td>6</td><td>11</td>
+          <td>68.0%</td>
+          <td style="font-size:12px;">APPAREL_TOO_SMALL(服装-太小)</td>
+          <td><span class="badge badge-low">低</span></td>
+        </tr>
+        <tr style="background:#FFE699;font-weight:700;">
+          <td>-</td><td>合计</td><td>12,332</td><td>1484</td>
+          <td>12.03%</td><td>100.0%</td>
+          <td>341</td>
+          <td>631</td>
+          <td>65.5%</td><td>-</td><td>-</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Size Summary -->
+<div class="section">
+  <div class="section-title">各尺码退货汇总</div>
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr><th>尺码</th><th>退货数</th><th>占比(%)</th><th>太大退货</th><th>太小退货</th><th>尺码问题占比(%)</th><th>太大:太小</th><th>诊断</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>XS</strong></td><td>253</td><td>17.0%</td>
+          <td>27</td><td>152</td>
+          <td>70.8%</td>
+          <td>27:152</td>
+          <td><span style="color:#FF4444;font-weight:600;">偏小问题为主</span></td>
+        </tr>
+        <tr>
+          <td><strong>S</strong></td><td>335</td><td>22.6%</td>
+          <td>129</td><td>71</td>
+          <td>59.7%</td>
+          <td>129:71</td>
+          <td><span style="color:#ED7D31;font-weight:600;">偏大问题为主</span></td>
+        </tr>
+        <tr>
+          <td><strong>M</strong></td><td>392</td><td>26.4%</td>
+          <td>47</td><td>210</td>
+          <td>65.6%</td>
+          <td>47:210</td>
+          <td><span style="color:#FF4444;font-weight:600;">偏小问题为主</span></td>
+        </tr>
+        <tr>
+          <td><strong>L</strong></td><td>326</td><td>22.0%</td>
+          <td>50</td><td>177</td>
+          <td>69.6%</td>
+          <td>50:177</td>
+          <td><span style="color:#FF4444;font-weight:600;">偏小问题为主</span></td>
+        </tr>
+        <tr>
+          <td><strong>XL</strong></td><td>178</td><td>12.0%</td>
+          <td>88</td><td>21</td>
+          <td>61.2%</td>
+          <td>88:21</td>
+          <td><span style="color:#ED7D31;font-weight:600;">偏大问题为主</span></td>
+        </tr>
+        <tr style="background:#FFE699;font-weight:700;">
+          <td>合计</td><td>1484</td><td>100.0%</td>
+          <td>341</td>
+          <td>631</td>
+          <td>65.5%</td>
+          <td>341:631</td>
+          <td>-</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Product x Size Matrix -->
+<div class="section">
+  <div class="section-title">产品×尺码 退货数量矩阵</div>
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr><th>产品</th><th>销量</th><th>XS</th><th>S</th><th>M</th><th>L</th><th>XL</th><th>退货率(%)</th></tr>
+      </thead>
+      <tbody><tr><td><strong>TC1010</strong></td><td>9,063</td><td class="cell-high">212</td><td class="cell-high">245</td><td class="cell-high">304</td><td class="cell-high">243</td><td class="cell-mid">136</td><td class="cell-high">12.58%</td></tr><tr><td><strong>TC1006</strong></td><td>2,262</td><td class="cell-low">27</td><td class="cell-mid">72</td><td class="cell-mid">59</td><td class="cell-low">49</td><td class="cell-low">25</td><td class="cell-mid">10.26%</td></tr><tr><td><strong>TC1014</strong></td><td>277</td><td class="">8</td><td class="">7</td><td class="">5</td><td class="cell-low">13</td><td class="">4</td><td class="cell-high">13.36%</td></tr><tr><td><strong>TC1017</strong></td><td>479</td><td class="">5</td><td class="">8</td><td class="cell-low">13</td><td class="cell-low">15</td><td class="">9</td><td class="cell-mid">10.44%</td></tr><tr><td><strong>TC1045</strong></td><td>251</td><td class="">1</td><td class="">3</td><td class="cell-low">11</td><td class="">6</td><td class="">4</td><td class="cell-low">9.96%</td></tr>
+        <tr style="background:#FFE699;font-weight:700;">
+          <td>合计</td><td>12,332</td>
+          <td>253</td><td>335</td>
+          <td>392</td><td>326</td>
+          <td>178</td><td>12.03%</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div style="margin-top:10px;font-size:12px;color:#666;">
+    <span class="badge cell-high" style="margin-right:8px;">≥200 高</span>
+    <span class="badge cell-mid" style="margin-right:8px;">≥50 中</span>
+    <span class="badge cell-low">≥10 低</span>
+  </div>
+</div>
+
+<!-- Return Reasons -->
+<div class="section">
+  <div class="section-title">退货原因多维分析</div>
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr><th>退货原因</th><th>记录数</th><th>占比(%)</th><th>退货率贡献(%)</th><th>XS</th><th>S</th><th>M</th><th>L</th><th>XL</th><th>风险</th></tr>
+      </thead>
+      <tbody><tr>
+      <td style="font-size:12px;">APPAREL_TOO_SMALL(服装-太小)</td><td>631</td><td>42.5%</td>
+      <td>5.12%</td>
+      <td>152</td><td>71</td><td>210</td>
+      <td>177</td><td>21</td>
+      <td><span class="badge badge-high">高</span></td>
+    </tr><tr>
+      <td style="font-size:12px;">APPAREL_TOO_LARGE(服装-太大)</td><td>341</td><td>23.0%</td>
+      <td>2.77%</td>
+      <td>27</td><td>129</td><td>47</td>
+      <td>50</td><td>88</td>
+      <td><span class="badge badge-high">高</span></td>
+    </tr><tr>
+      <td style="font-size:12px;">UNWANTED_ITEM(不想要的商品)</td><td>139</td><td>9.4%</td>
+      <td>1.13%</td>
+      <td>21</td><td>46</td><td>31</td>
+      <td>22</td><td>19</td>
+      <td><span class="badge badge-high">高</span></td>
+    </tr><tr>
+      <td style="font-size:12px;">DEFECTIVE(存在瑕疵)</td><td>82</td><td>5.5%</td>
+      <td>0.66%</td>
+      <td>7</td><td>19</td><td>24</td>
+      <td>19</td><td>13</td>
+      <td><span class="badge badge-medium">中</span></td>
+    </tr><tr>
+      <td style="font-size:12px;">NOT_AS_DESCRIBED(与描述不一致)</td><td>77</td><td>5.2%</td>
+      <td>0.62%</td>
+      <td>15</td><td>14</td><td>22</td>
+      <td>14</td><td>12</td>
+      <td><span class="badge badge-medium">中</span></td>
+    </tr><tr>
+      <td style="font-size:12px;">ORDERED_WRONG_ITEM(订购错误的商品)</td><td>37</td><td>2.5%</td>
+      <td>0.3%</td>
+      <td>7</td><td>7</td><td>15</td>
+      <td>4</td><td>4</td>
+      <td><span class="badge badge-medium">中</span></td>
+    </tr><tr>
+      <td style="font-size:12px;">MISORDERED(订购错误)</td><td>30</td><td>2.0%</td>
+      <td>0.24%</td>
+      <td>3</td><td>10</td><td>11</td>
+      <td>5</td><td>1</td>
+      <td><span class="badge badge-medium">中</span></td>
+    </tr><tr>
+      <td style="font-size:12px;">NOT_COMPATIBLE(不兼容)</td><td>25</td><td>1.7%</td>
+      <td>0.2%</td>
+      <td>4</td><td>5</td><td>5</td>
+      <td>9</td><td>2</td>
+      <td><span class="badge badge-low">低</span></td>
+    </tr><tr>
+      <td style="font-size:12px;">NO_REASON_GIVEN(没有原因)</td><td>24</td><td>1.6%</td>
+      <td>0.19%</td>
+      <td>4</td><td>7</td><td>4</td>
+      <td>5</td><td>4</td>
+      <td><span class="badge badge-low">低</span></td>
+    </tr><tr>
+      <td style="font-size:12px;">MISSED_ESTIMATED_DELIVERY(超出预计运送时间)</td><td>17</td><td>1.1%</td>
+      <td>0.14%</td>
+      <td>1</td><td>5</td><td>3</td>
+      <td>4</td><td>4</td>
+      <td><span class="badge badge-low">低</span></td>
+    </tr><tr>
+      <td style="font-size:12px;">UNDELIVERABLE_UNKNOWN(无法送达-未知)</td><td>17</td><td>1.1%</td>
+      <td>0.14%</td>
+      <td>3</td><td>5</td><td>4</td>
+      <td>3</td><td>2</td>
+      <td><span class="badge badge-low">低</span></td>
+    </tr><tr>
+      <td style="font-size:12px;">QUALITY_UNACCEPTABLE(质量未达到期望)</td><td>17</td><td>1.1%</td>
+      <td>0.14%</td>
+      <td>1</td><td>7</td><td>1</td>
+      <td>6</td><td>2</td>
+      <td><span class="badge badge-low">低</span></td>
+    </tr><tr>
+      <td style="font-size:12px;">APPAREL_STYLE(服装-款式)</td><td>15</td><td>1.0%</td>
+      <td>0.12%</td>
+      <td>2</td><td>3</td><td>4</td>
+      <td>4</td><td>2</td>
+      <td><span class="badge badge-low">低</span></td>
+    </tr><tr>
+      <td style="font-size:12px;">FOUND_BETTER_PRICE(发现更优惠的价格)</td><td>12</td><td>0.8%</td>
+      <td>0.1%</td>
+      <td>3</td><td>3</td><td>4</td>
+      <td>1</td><td>1</td>
+      <td><span class="badge badge-low">低</span></td>
+    </tr><tr>
+      <td style="font-size:12px;">SWITCHEROO(与原商品不符)</td><td>11</td><td>0.7%</td>
+      <td>0.09%</td>
+      <td>2</td><td>2</td><td>4</td>
+      <td>1</td><td>2</td>
+      <td><span class="badge badge-low">低</span></td>
+    </tr><tr>
+      <td style="font-size:12px;">DAMAGED_BY_FC(运营中心对残损负责)</td><td>6</td><td>0.4%</td>
+      <td>0.05%</td>
+      <td>0</td><td>1</td><td>2</td>
+      <td>2</td><td>1</td>
+      <td><span class="badge badge-low">低</span></td>
+    </tr><tr>
+      <td style="font-size:12px;">UNAUTHORIZED_PURCHASE(未授权购买)</td><td>2</td><td>0.1%</td>
+      <td>0.02%</td>
+      <td>1</td><td>1</td><td>0</td>
+      <td>0</td><td>0</td>
+      <td><span class="badge badge-low">低</span></td>
+    </tr><tr>
+      <td style="font-size:12px;">UNDELIVERABLE_REFUSED(无法送达-拒收)</td><td>1</td><td>0.1%</td>
+      <td>0.01%</td>
+      <td>0</td><td>0</td><td>1</td>
+      <td>0</td><td>0</td>
+      <td><span class="badge badge-low">低</span></td>
+    </tr>
+        <tr style="background:#FFE699;font-weight:700;">
+          <td>合计</td><td>1484</td><td>100.0%</td>
+          <td>12.03%</td>
+          <td>253</td>
+          <td>335</td>
+          <td>392</td>
+          <td>326</td>
+          <td>178</td>
+          <td>-</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Per-product detail -->
+<div class="section">
+  <div class="section-title">各产品退货详细分析</div>
+  <div class="prod-card">
+    <div class="prod-header bg-high">
+      <span>TC1014 | 销量 277件 | 退货 37条 | 退货率 13.36%</span>
+    </div>
+    <div class="prod-body">
+      <div class="sub-section-label">尺码分布</div>
+      <div class="table-wrapper">
+        <table>
+          <thead><tr><th>尺码</th><th>退货数</th><th>占产品退货(%)</th><th>占产品销量(%)</th><th>太大</th><th>太小</th><th>首要原因</th></tr></thead>
+          <tbody><tr>
+            <td><strong>XS</strong></td><td class="">8</td>
+            <td>21.6%</td><td>2.89%</td>
+            <td>1</td><td>6</td>
+            <td style="font-size:12px;">APPAREL_TOO_SMALL(服装-太小)</td>
+          </tr><tr>
+            <td><strong>S</strong></td><td class="">7</td>
+            <td>18.9%</td><td>2.53%</td>
+            <td>3</td><td>1</td>
+            <td style="font-size:12px;">APPAREL_TOO_LARGE(服装-太大)</td>
+          </tr><tr>
+            <td><strong>M</strong></td><td class="">5</td>
+            <td>13.5%</td><td>1.81%</td>
+            <td>1</td><td>3</td>
+            <td style="font-size:12px;">APPAREL_TOO_SMALL(服装-太小)</td>
+          </tr><tr>
+            <td><strong>L</strong></td><td class="cell-low">13</td>
+            <td>35.1%</td><td>4.69%</td>
+            <td>0</td><td>7</td>
+            <td style="font-size:12px;">APPAREL_TOO_SMALL(服装-太小)</td>
+          </tr><tr>
+            <td><strong>XL</strong></td><td class="">4</td>
+            <td>10.8%</td><td>1.44%</td>
+            <td>2</td><td>0</td>
+            <td style="font-size:12px;">APPAREL_TOO_LARGE(服装-太大)</td>
+          </tr><tr style="background:#FFE699;font-weight:700;"><td>合计</td><td>37</td><td>100.0%</td><td>13.36%</td><td>-</td><td>-</td><td>-</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="sub-section-label">退货原因分布</div>
+      <div class="table-wrapper">
+        <table>
+          <thead><tr><th>退货原因</th><th>记录数</th><th>占产品退货(%)</th><th>占产品销量(%)</th><th>涉及尺码</th></tr></thead>
+          <tbody><tr>
+            <td style="font-size:12px;">APPAREL_TOO_SMALL(服装-太小)</td><td>17</td>
+            <td>45.9%</td><td>6.14%</td>
+            <td style="font-size:12px;">L/M/S/XS</td>
+          </tr><tr>
+            <td style="font-size:12px;">APPAREL_TOO_LARGE(服装-太大)</td><td>7</td>
+            <td>18.9%</td><td>2.53%</td>
+            <td style="font-size:12px;">M/S/XL/XS</td>
+          </tr><tr>
+            <td style="font-size:12px;">NOT_AS_DESCRIBED(与描述不一致)</td><td>4</td>
+            <td>10.8%</td><td>1.44%</td>
+            <td style="font-size:12px;">L/XL</td>
+          </tr><tr>
+            <td style="font-size:12px;">DEFECTIVE(存在瑕疵)</td><td>3</td>
+            <td>8.1%</td><td>1.08%</td>
+            <td style="font-size:12px;">L/S/XS</td>
+          </tr><tr>
+            <td style="font-size:12px;">UNWANTED_ITEM(不想要的商品)</td><td>2</td>
+            <td>5.4%</td><td>0.72%</td>
+            <td style="font-size:12px;">L/S</td>
+          </tr><tr>
+            <td style="font-size:12px;">DAMAGED_BY_FC(运营中心对残损负责)</td><td>1</td>
+            <td>2.7%</td><td>0.36%</td>
+            <td style="font-size:12px;">S</td>
+          </tr><tr>
+            <td style="font-size:12px;">UNDELIVERABLE_UNKNOWN(无法送达-未知)</td><td>1</td>
+            <td>2.7%</td><td>0.36%</td>
+            <td style="font-size:12px;">M</td>
+          </tr><tr>
+            <td style="font-size:12px;">QUALITY_UNACCEPTABLE(质量未达到期望)</td><td>1</td>
+            <td>2.7%</td><td>0.36%</td>
+            <td style="font-size:12px;">L</td>
+          </tr><tr>
+            <td style="font-size:12px;">APPAREL_STYLE(服装-款式)</td><td>1</td>
+            <td>2.7%</td><td>0.36%</td>
+            <td style="font-size:12px;">L</td>
+          </tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="prod-card">
+    <div class="prod-header bg-high">
+      <span>TC1010 | 销量 9,063件 | 退货 1140条 | 退货率 12.58%</span>
+    </div>
+    <div class="prod-body">
+      <div class="sub-section-label">尺码分布</div>
+      <div class="table-wrapper">
+        <table>
+          <thead><tr><th>尺码</th><th>退货数</th><th>占产品退货(%)</th><th>占产品销量(%)</th><th>太大</th><th>太小</th><th>首要原因</th></tr></thead>
+          <tbody><tr>
+            <td><strong>XS</strong></td><td class="cell-high">212</td>
+            <td>18.6%</td><td>2.34%</td>
+            <td>23</td><td>131</td>
+            <td style="font-size:12px;">APPAREL_TOO_SMALL(服装-太小)</td>
+          </tr><tr>
+            <td><strong>S</strong></td><td class="cell-high">245</td>
+            <td>21.5%</td><td>2.7%</td>
+            <td>88</td><td>53</td>
+            <td style="font-size:12px;">APPAREL_TOO_LARGE(服装-太大)</td>
+          </tr><tr>
+            <td><strong>M</strong></td><td class="cell-high">304</td>
+            <td>26.7%</td><td>3.35%</td>
+            <td>35</td><td>160</td>
+            <td style="font-size:12px;">APPAREL_TOO_SMALL(服装-太小)</td>
+          </tr><tr>
+            <td><strong>L</strong></td><td class="cell-high">243</td>
+            <td>21.3%</td><td>2.68%</td>
+            <td>32</td><td>133</td>
+            <td style="font-size:12px;">APPAREL_TOO_SMALL(服装-太小)</td>
+          </tr><tr>
+            <td><strong>XL</strong></td><td class="cell-mid">136</td>
+            <td>11.9%</td><td>1.5%</td>
+            <td>66</td><td>14</td>
+            <td style="font-size:12px;">APPAREL_TOO_LARGE(服装-太大)</td>
+          </tr><tr style="background:#FFE699;font-weight:700;"><td>合计</td><td>1140</td><td>100.0%</td><td>12.58%</td><td>-</td><td>-</td><td>-</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="sub-section-label">退货原因分布</div>
+      <div class="table-wrapper">
+        <table>
+          <thead><tr><th>退货原因</th><th>记录数</th><th>占产品退货(%)</th><th>占产品销量(%)</th><th>涉及尺码</th></tr></thead>
+          <tbody><tr>
+            <td style="font-size:12px;">APPAREL_TOO_SMALL(服装-太小)</td><td>491</td>
+            <td>43.1%</td><td>5.42%</td>
+            <td style="font-size:12px;">L/M/S/XL/XS</td>
+          </tr><tr>
+            <td style="font-size:12px;">APPAREL_TOO_LARGE(服装-太大)</td><td>244</td>
+            <td>21.4%</td><td>2.69%</td>
+            <td style="font-size:12px;">L/M/S/XL/XS</td>
+          </tr><tr>
+            <td style="font-size:12px;">UNWANTED_ITEM(不想要的商品)</td><td>103</td>
+            <td>9.0%</td><td>1.14%</td>
+            <td style="font-size:12px;">L/M/S/XL/XS</td>
+          </tr><tr>
+            <td style="font-size:12px;">DEFECTIVE(存在瑕疵)</td><td>67</td>
+            <td>5.9%</td><td>0.74%</td>
+            <td style="font-size:12px;">L/M/S/XL/XS</td>
+          </tr><tr>
+            <td style="font-size:12px;">NOT_AS_DESCRIBED(与描述不一致)</td><td>55</td>
+            <td>4.8%</td><td>0.61%</td>
+            <td style="font-size:12px;">L/M/S/XL/XS</td>
+          </tr><tr>
+            <td style="font-size:12px;">ORDERED_WRONG_ITEM(订购错误的商品)</td><td>32</td>
+            <td>2.8%</td><td>0.35%</td>
+            <td style="font-size:12px;">L/M/S/XL/XS</td>
+          </tr><tr>
+            <td style="font-size:12px;">MISORDERED(订购错误)</td><td>26</td>
+            <td>2.3%</td><td>0.29%</td>
+            <td style="font-size:12px;">L/M/S/XL/XS</td>
+          </tr><tr>
+            <td style="font-size:12px;">NOT_COMPATIBLE(不兼容)</td><td>25</td>
+            <td>2.2%</td><td>0.28%</td>
+            <td style="font-size:12px;">L/M/S/XL/XS</td>
+          </tr><tr>
+            <td style="font-size:12px;">NO_REASON_GIVEN(没有原因)</td><td>21</td>
+            <td>1.8%</td><td>0.23%</td>
+            <td style="font-size:12px;">L/M/S/XL/XS</td>
+          </tr><tr>
+            <td style="font-size:12px;">MISSED_ESTIMATED_DELIVERY(超出预计运送时间)</td><td>15</td>
+            <td>1.3%</td><td>0.17%</td>
+            <td style="font-size:12px;">L/M/S/XL/XS</td>
+          </tr><tr>
+            <td style="font-size:12px;">QUALITY_UNACCEPTABLE(质量未达到期望)</td><td>14</td>
+            <td>1.2%</td><td>0.15%</td>
+            <td style="font-size:12px;">L/M/S/XL/XS</td>
+          </tr><tr>
+            <td style="font-size:12px;">UNDELIVERABLE_UNKNOWN(无法送达-未知)</td><td>12</td>
+            <td>1.1%</td><td>0.13%</td>
+            <td style="font-size:12px;">L/M/S/XL/XS</td>
+          </tr><tr>
+            <td style="font-size:12px;">SWITCHEROO(与原商品不符)</td><td>10</td>
+            <td>0.9%</td><td>0.11%</td>
+            <td style="font-size:12px;">L/M/S/XL/XS</td>
+          </tr><tr>
+            <td style="font-size:12px;">FOUND_BETTER_PRICE(发现更优惠的价格)</td><td>10</td>
+            <td>0.9%</td><td>0.11%</td>
+            <td style="font-size:12px;">M/S/XL/XS</td>
+          </tr><tr>
+            <td style="font-size:12px;">APPAREL_STYLE(服装-款式)</td><td>8</td>
+            <td>0.7%</td><td>0.09%</td>
+            <td style="font-size:12px;">L/M/XL/XS</td>
+          </tr><tr>
+            <td style="font-size:12px;">DAMAGED_BY_FC(运营中心对残损负责)</td><td>5</td>
+            <td>0.4%</td><td>0.06%</td>
+            <td style="font-size:12px;">L/M/XL</td>
+          </tr><tr>
+            <td style="font-size:12px;">UNDELIVERABLE_REFUSED(无法送达-拒收)</td><td>1</td>
+            <td>0.1%</td><td>0.01%</td>
+            <td style="font-size:12px;">M</td>
+          </tr><tr>
+            <td style="font-size:12px;">UNAUTHORIZED_PURCHASE(未授权购买)</td><td>1</td>
+            <td>0.1%</td><td>0.01%</td>
+            <td style="font-size:12px;">XS</td>
+          </tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="prod-card">
+    <div class="prod-header bg-medium">
+      <span>TC1017 | 销量 479件 | 退货 50条 | 退货率 10.44%</span>
+    </div>
+    <div class="prod-body">
+      <div class="sub-section-label">尺码分布</div>
+      <div class="table-wrapper">
+        <table>
+          <thead><tr><th>尺码</th><th>退货数</th><th>占产品退货(%)</th><th>占产品销量(%)</th><th>太大</th><th>太小</th><th>首要原因</th></tr></thead>
+          <tbody><tr>
+            <td><strong>XS</strong></td><td class="">5</td>
+            <td>10.0%</td><td>1.04%</td>
+            <td>0</td><td>1</td>
+            <td style="font-size:12px;">NOT_AS_DESCRIBED(与描述不一致)</td>
+          </tr><tr>
+            <td><strong>S</strong></td><td class="">8</td>
+            <td>16.0%</td><td>1.67%</td>
+            <td>7</td><td>1</td>
+            <td style="font-size:12px;">APPAREL_TOO_LARGE(服装-太大)</td>
+          </tr><tr>
+            <td><strong>M</strong></td><td class="cell-low">13</td>
+            <td>26.0%</td><td>2.71%</td>
+            <td>2</td><td>5</td>
+            <td style="font-size:12px;">APPAREL_TOO_SMALL(服装-太小)</td>
+          </tr><tr>
+            <td><strong>L</strong></td><td class="cell-low">15</td>
+            <td>30.0%</td><td>3.13%</td>
+            <td>2</td><td>7</td>
+            <td style="font-size:12px;">APPAREL_TOO_SMALL(服装-太小)</td>
+          </tr><tr>
+            <td><strong>XL</strong></td><td class="">9</td>
+            <td>18.0%</td><td>1.88%</td>
+            <td>5</td><td>1</td>
+            <td style="font-size:12px;">APPAREL_TOO_LARGE(服装-太大)</td>
+          </tr><tr style="background:#FFE699;font-weight:700;"><td>合计</td><td>50</td><td>100.0%</td><td>10.44%</td><td>-</td><td>-</td><td>-</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="sub-section-label">退货原因分布</div>
+      <div class="table-wrapper">
+        <table>
+          <thead><tr><th>退货原因</th><th>记录数</th><th>占产品退货(%)</th><th>占产品销量(%)</th><th>涉及尺码</th></tr></thead>
+          <tbody><tr>
+            <td style="font-size:12px;">APPAREL_TOO_LARGE(服装-太大)</td><td>16</td>
+            <td>32.0%</td><td>3.34%</td>
+            <td style="font-size:12px;">L/M/S/XL</td>
+          </tr><tr>
+            <td style="font-size:12px;">APPAREL_TOO_SMALL(服装-太小)</td><td>15</td>
+            <td>30.0%</td><td>3.13%</td>
+            <td style="font-size:12px;">L/M/S/XL/XS</td>
+          </tr><tr>
+            <td style="font-size:12px;">UNWANTED_ITEM(不想要的商品)</td><td>8</td>
+            <td>16.0%</td><td>1.67%</td>
+            <td style="font-size:12px;">L/M/XS</td>
+          </tr><tr>
+            <td style="font-size:12px;">NOT_AS_DESCRIBED(与描述不一致)</td><td>3</td>
+            <td>6.0%</td><td>0.63%</td>
+            <td style="font-size:12px;">XL/XS</td>
+          </tr><tr>
+            <td style="font-size:12px;">DEFECTIVE(存在瑕疵)</td><td>2</td>
+            <td>4.0%</td><td>0.42%</td>
+            <td style="font-size:12px;">XL</td>
+          </tr><tr>
+            <td style="font-size:12px;">UNDELIVERABLE_UNKNOWN(无法送达-未知)</td><td>2</td>
+            <td>4.0%</td><td>0.42%</td>
+            <td style="font-size:12px;">M/XS</td>
+          </tr><tr>
+            <td style="font-size:12px;">ORDERED_WRONG_ITEM(订购错误的商品)</td><td>1</td>
+            <td>2.0%</td><td>0.21%</td>
+            <td style="font-size:12px;">L</td>
+          </tr><tr>
+            <td style="font-size:12px;">APPAREL_STYLE(服装-款式)</td><td>1</td>
+            <td>2.0%</td><td>0.21%</td>
+            <td style="font-size:12px;">M</td>
+          </tr><tr>
+            <td style="font-size:12px;">MISSED_ESTIMATED_DELIVERY(超出预计运送时间)</td><td>1</td>
+            <td>2.0%</td><td>0.21%</td>
+            <td style="font-size:12px;">L</td>
+          </tr><tr>
+            <td style="font-size:12px;">FOUND_BETTER_PRICE(发现更优惠的价格)</td><td>1</td>
+            <td>2.0%</td><td>0.21%</td>
+            <td style="font-size:12px;">L</td>
+          </tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="prod-card">
+    <div class="prod-header bg-medium">
+      <span>TC1006 | 销量 2,262件 | 退货 232条 | 退货率 10.26%</span>
+    </div>
+    <div class="prod-body">
+      <div class="sub-section-label">尺码分布</div>
+      <div class="table-wrapper">
+        <table>
+          <thead><tr><th>尺码</th><th>退货数</th><th>占产品退货(%)</th><th>占产品销量(%)</th><th>太大</th><th>太小</th><th>首要原因</th></tr></thead>
+          <tbody><tr>
+            <td><strong>XS</strong></td><td class="cell-low">27</td>
+            <td>11.6%</td><td>1.19%</td>
+            <td>3</td><td>13</td>
+            <td style="font-size:12px;">APPAREL_TOO_SMALL(服装-太小)</td>
+          </tr><tr>
+            <td><strong>S</strong></td><td class="cell-mid">72</td>
+            <td>31.0%</td><td>3.18%</td>
+            <td>29</td><td>16</td>
+            <td style="font-size:12px;">APPAREL_TOO_LARGE(服装-太大)</td>
+          </tr><tr>
+            <td><strong>M</strong></td><td class="cell-mid">59</td>
+            <td>25.4%</td><td>2.61%</td>
+            <td>8</td><td>35</td>
+            <td style="font-size:12px;">APPAREL_TOO_SMALL(服装-太小)</td>
+          </tr><tr>
+            <td><strong>L</strong></td><td class="cell-low">49</td>
+            <td>21.1%</td><td>2.17%</td>
+            <td>15</td><td>27</td>
+            <td style="font-size:12px;">APPAREL_TOO_SMALL(服装-太小)</td>
+          </tr><tr>
+            <td><strong>XL</strong></td><td class="cell-low">25</td>
+            <td>10.8%</td><td>1.11%</td>
+            <td>13</td><td>6</td>
+            <td style="font-size:12px;">APPAREL_TOO_LARGE(服装-太大)</td>
+          </tr><tr style="background:#FFE699;font-weight:700;"><td>合计</td><td>232</td><td>100.0%</td><td>10.26%</td><td>-</td><td>-</td><td>-</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="sub-section-label">退货原因分布</div>
+      <div class="table-wrapper">
+        <table>
+          <thead><tr><th>退货原因</th><th>记录数</th><th>占产品退货(%)</th><th>占产品销量(%)</th><th>涉及尺码</th></tr></thead>
+          <tbody><tr>
+            <td style="font-size:12px;">APPAREL_TOO_SMALL(服装-太小)</td><td>97</td>
+            <td>41.8%</td><td>4.29%</td>
+            <td style="font-size:12px;">L/M/S/XL/XS</td>
+          </tr><tr>
+            <td style="font-size:12px;">APPAREL_TOO_LARGE(服装-太大)</td><td>68</td>
+            <td>29.3%</td><td>3.01%</td>
+            <td style="font-size:12px;">L/M/S/XL/XS</td>
+          </tr><tr>
+            <td style="font-size:12px;">UNWANTED_ITEM(不想要的商品)</td><td>24</td>
+            <td>10.3%</td><td>1.06%</td>
+            <td style="font-size:12px;">L/M/S/XL/XS</td>
+          </tr><tr>
+            <td style="font-size:12px;">NOT_AS_DESCRIBED(与描述不一致)</td><td>12</td>
+            <td>5.2%</td><td>0.53%</td>
+            <td style="font-size:12px;">L/M/S/XL/XS</td>
+          </tr><tr>
+            <td style="font-size:12px;">DEFECTIVE(存在瑕疵)</td><td>9</td>
+            <td>3.9%</td><td>0.4%</td>
+            <td style="font-size:12px;">L/M/S/XL</td>
+          </tr><tr>
+            <td style="font-size:12px;">APPAREL_STYLE(服装-款式)</td><td>5</td>
+            <td>2.2%</td><td>0.22%</td>
+            <td style="font-size:12px;">M/S/XS</td>
+          </tr><tr>
+            <td style="font-size:12px;">ORDERED_WRONG_ITEM(订购错误的商品)</td><td>4</td>
+            <td>1.7%</td><td>0.18%</td>
+            <td style="font-size:12px;">M/S/XL</td>
+          </tr><tr>
+            <td style="font-size:12px;">NO_REASON_GIVEN(没有原因)</td><td>3</td>
+            <td>1.3%</td><td>0.13%</td>
+            <td style="font-size:12px;">S/XL</td>
+          </tr><tr>
+            <td style="font-size:12px;">MISORDERED(订购错误)</td><td>3</td>
+            <td>1.3%</td><td>0.13%</td>
+            <td style="font-size:12px;">M/S</td>
+          </tr><tr>
+            <td style="font-size:12px;">UNDELIVERABLE_UNKNOWN(无法送达-未知)</td><td>2</td>
+            <td>0.9%</td><td>0.09%</td>
+            <td style="font-size:12px;">S/XS</td>
+          </tr><tr>
+            <td style="font-size:12px;">QUALITY_UNACCEPTABLE(质量未达到期望)</td><td>1</td>
+            <td>0.4%</td><td>0.04%</td>
+            <td style="font-size:12px;">L</td>
+          </tr><tr>
+            <td style="font-size:12px;">FOUND_BETTER_PRICE(发现更优惠的价格)</td><td>1</td>
+            <td>0.4%</td><td>0.04%</td>
+            <td style="font-size:12px;">XS</td>
+          </tr><tr>
+            <td style="font-size:12px;">MISSED_ESTIMATED_DELIVERY(超出预计运送时间)</td><td>1</td>
+            <td>0.4%</td><td>0.04%</td>
+            <td style="font-size:12px;">S</td>
+          </tr><tr>
+            <td style="font-size:12px;">SWITCHEROO(与原商品不符)</td><td>1</td>
+            <td>0.4%</td><td>0.04%</td>
+            <td style="font-size:12px;">S</td>
+          </tr><tr>
+            <td style="font-size:12px;">UNAUTHORIZED_PURCHASE(未授权购买)</td><td>1</td>
+            <td>0.4%</td><td>0.04%</td>
+            <td style="font-size:12px;">S</td>
+          </tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="prod-card">
+    <div class="prod-header bg-low">
+      <span>TC1045 | 销量 251件 | 退货 25条 | 退货率 9.96%</span>
+    </div>
+    <div class="prod-body">
+      <div class="sub-section-label">尺码分布</div>
+      <div class="table-wrapper">
+        <table>
+          <thead><tr><th>尺码</th><th>退货数</th><th>占产品退货(%)</th><th>占产品销量(%)</th><th>太大</th><th>太小</th><th>首要原因</th></tr></thead>
+          <tbody><tr>
+            <td><strong>XS</strong></td><td class="">1</td>
+            <td>4.0%</td><td>0.4%</td>
+            <td>0</td><td>1</td>
+            <td style="font-size:12px;">APPAREL_TOO_SMALL(服装-太小)</td>
+          </tr><tr>
+            <td><strong>S</strong></td><td class="">3</td>
+            <td>12.0%</td><td>1.2%</td>
+            <td>2</td><td>0</td>
+            <td style="font-size:12px;">APPAREL_TOO_LARGE(服装-太大)</td>
+          </tr><tr>
+            <td><strong>M</strong></td><td class="cell-low">11</td>
+            <td>44.0%</td><td>4.38%</td>
+            <td>1</td><td>7</td>
+            <td style="font-size:12px;">APPAREL_TOO_SMALL(服装-太小)</td>
+          </tr><tr>
+            <td><strong>L</strong></td><td class="">6</td>
+            <td>24.0%</td><td>2.39%</td>
+            <td>1</td><td>3</td>
+            <td style="font-size:12px;">APPAREL_TOO_SMALL(服装-太小)</td>
+          </tr><tr>
+            <td><strong>XL</strong></td><td class="">4</td>
+            <td>16.0%</td><td>1.59%</td>
+            <td>2</td><td>0</td>
+            <td style="font-size:12px;">NOT_AS_DESCRIBED(与描述不一致)</td>
+          </tr><tr style="background:#FFE699;font-weight:700;"><td>合计</td><td>25</td><td>100.0%</td><td>9.96%</td><td>-</td><td>-</td><td>-</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="sub-section-label">退货原因分布</div>
+      <div class="table-wrapper">
+        <table>
+          <thead><tr><th>退货原因</th><th>记录数</th><th>占产品退货(%)</th><th>占产品销量(%)</th><th>涉及尺码</th></tr></thead>
+          <tbody><tr>
+            <td style="font-size:12px;">APPAREL_TOO_SMALL(服装-太小)</td><td>11</td>
+            <td>44.0%</td><td>4.38%</td>
+            <td style="font-size:12px;">L/M/XS</td>
+          </tr><tr>
+            <td style="font-size:12px;">APPAREL_TOO_LARGE(服装-太大)</td><td>6</td>
+            <td>24.0%</td><td>2.39%</td>
+            <td style="font-size:12px;">L/M/S/XL</td>
+          </tr><tr>
+            <td style="font-size:12px;">NOT_AS_DESCRIBED(与描述不一致)</td><td>3</td>
+            <td>12.0%</td><td>1.2%</td>
+            <td style="font-size:12px;">L/XL</td>
+          </tr><tr>
+            <td style="font-size:12px;">UNWANTED_ITEM(不想要的商品)</td><td>2</td>
+            <td>8.0%</td><td>0.8%</td>
+            <td style="font-size:12px;">M</td>
+          </tr><tr>
+            <td style="font-size:12px;">QUALITY_UNACCEPTABLE(质量未达到期望)</td><td>1</td>
+            <td>4.0%</td><td>0.4%</td>
+            <td style="font-size:12px;">S</td>
+          </tr><tr>
+            <td style="font-size:12px;">DEFECTIVE(存在瑕疵)</td><td>1</td>
+            <td>4.0%</td><td>0.4%</td>
+            <td style="font-size:12px;">M</td>
+          </tr><tr>
+            <td style="font-size:12px;">MISORDERED(订购错误)</td><td>1</td>
+            <td>4.0%</td><td>0.4%</td>
+            <td style="font-size:12px;">L</td>
+          </tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div></div>
+
+<div class="section">
+  <div class="section-title collapsible-toggle collapsed" onclick="toggleSection(this, 'notesContent')">买家退货备注分析（关键样本）</div>
+  <div class="collapsible-content" id="notesContent">
+    <p style="font-size:13px;color:#666;margin-bottom:16px;">按退货原因分组，展示有备注的典型退货案例</p>
+<div class="sub-section-label" style="margin-top:16px;">APPAREL_TOO_SMALL(服装-太小)</div><div class="note-item">
+          <div class="note-meta">TC1010 | XS码 | 112-4166050-3209006</div>
+          <div class="note-text">Too Small|Chest|No</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | L码 | 113-3618616-7993861</div>
+          <div class="note-text">Item too small</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | XS码 | 114-1129747-7535447</div>
+          <div class="note-text">Too small</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | L码 | 112-7462830-2269818</div>
+          <div class="note-text">Too Small|Dog was too big|No, just unsure of dog size. XL is perfect</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | M码 | 113-6156078-8924268</div>
+          <div class="note-text">Too Small|Belly strap the velcro does not go all the way around|No</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | L码 | 114-2150492-5481836</div>
+          <div class="note-text">Too small</div>
+        </div><div class="sub-section-label" style="margin-top:16px;">APPAREL_TOO_LARGE(服装-太大)</div><div class="note-item">
+          <div class="note-meta">TC1010 | M码 | 114-5911262-6265021</div>
+          <div class="note-text">Too Large|All over, shes going to be much smaller than we thought...|No</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | XS码 | 111-3013225-5685035</div>
+          <div class="note-text">Too Large|Neck|Cute but too big for cats</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | L码 | 111-5394046-2317022</div>
+          <div class="note-text">Too Large|All over. We got two sizes. Medium worked better|Nope just too big</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | M码 | 114-9972045-8283404</div>
+          <div class="note-text">Too Large|Chest|No</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1017 | S码 | 112-2691890-4881831</div>
+          <div class="note-text">Too Large|Neck|Im done</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1006 | S码 | 112-0712047-8825022</div>
+          <div class="note-text">Different fit than before too big on the neck</div>
+        </div><div class="sub-section-label" style="margin-top:16px;">UNWANTED_ITEM(不想要的商品)</div><div class="note-item">
+          <div class="note-meta">TC1010 | M码 | 114-0588819-6708214</div>
+          <div class="note-text">not needed</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | S码 | 114-6884212-1570666</div>
+          <div class="note-text">No lo necesito</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | S码 | 114-6884212-1570666</div>
+          <div class="note-text">No lo necesito</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | S码 | 112-2818235-5949062</div>
+          <div class="note-text">Does not fit dog</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | S码 | 114-3909669-5737020</div>
+          <div class="note-text">Na</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | M码 | 114-1337542-0770614</div>
+          <div class="note-text">Na</div>
+        </div><div class="sub-section-label" style="margin-top:16px;">DEFECTIVE(存在瑕疵)</div><div class="note-item">
+          <div class="note-meta">TC1010 | XS码 | 111-8864343-6817843</div>
+          <div class="note-text">It was too small for my sons dog</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | L码 | 114-6661855-1101858</div>
+          <div class="note-text">Defective|It causes my dog to roll in the water instead of keeping her body upright.</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1014 | S码 | 111-2334836-5813862</div>
+          <div class="note-text">Ripped immediately after using once when removing the underside.</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | L码 | 114-9440773-4778603</div>
+          <div class="note-text">Too small for my dog</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | S码 | 111-7736243-7627404</div>
+          <div class="note-text">Does not help keep the dog&#39;s head up</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | S码 | 114-9788438-8466653</div>
+          <div class="note-text">Did not fir</div>
+        </div><div class="sub-section-label" style="margin-top:16px;">NOT_AS_DESCRIBED(与描述不一致)</div><div class="note-item">
+          <div class="note-meta">TC1010 | S码 | 112-0260685-7597045</div>
+          <div class="note-text">Sizing</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | S码 | 112-5347095-2095447</div>
+          <div class="note-text">Cheap is unstitching</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | M码 | 113-2821236-7448263</div>
+          <div class="note-text">Size</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | S码 | 114-7156795-7113040</div>
+          <div class="note-text">Not as Expected|it doesnt look right on my dog|no</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | S码 | 111-4889760-8714657</div>
+          <div class="note-text">Not as Expected|It did not stay on. It tilted|No</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | M码 | 114-2458909-9068213</div>
+          <div class="note-text">It does not fit my Dachsund</div>
+        </div><div class="sub-section-label" style="margin-top:16px;">ORDERED_WRONG_ITEM(订购错误的商品)</div><div class="note-item">
+          <div class="note-meta">TC1010 | XL码 | 112-6615283-3913027</div>
+          <div class="note-text">Wrong size was purchased by mistake.</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | S码 | 111-2802825-2185006</div>
+          <div class="note-text">Ordering Issue|Ordered wrong item|The Size is Wrong I need a Medium size</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | L码 | 113-4601147-7213028</div>
+          <div class="note-text">I measured before buying as I do with every item and it’s still too small. Ordering the correct size now</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | M码 | 113-9704626-8947423</div>
+          <div class="note-text">Ordering Issue|Ordered too many</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | M码 | 114-6941544-1459429</div>
+          <div class="note-text">Size too small</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | XS码 | 112-4397378-9858635</div>
+          <div class="note-text">Ordering Issue|Ordered wrong item</div>
+        </div><div class="sub-section-label" style="margin-top:16px;">MISORDERED(订购错误)</div><div class="note-item">
+          <div class="note-meta">TC1010 | S码 | 114-6373937-6118668</div>
+          <div class="note-text">I received a size small, but I need a size large. I have a golden retriever.</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | XS码 | 114-2159347-1196266</div>
+          <div class="note-text">Bought wrong size</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | L码 | 112-8339009-7425832</div>
+          <div class="note-text">It is too small for our pup.</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | M码 | 111-1159690-6388240</div>
+          <div class="note-text">Too small for my chunky dog. Will repurchase with right size.</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | L码 | 111-1075716-3546607</div>
+          <div class="note-text">Need and extra large</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | M码 | 113-1875738-9769810</div>
+          <div class="note-text">Wrong color</div>
+        </div><div class="sub-section-label" style="margin-top:16px;">NOT_COMPATIBLE(不兼容)</div><div class="note-item">
+          <div class="note-meta">TC1010 | XS码 | 702-1275926-5146640</div>
+          <div class="note-text">My Pomeranian&#39;s fur got caught in the velcro when I tried the vestband me getting it off was difficult and stressful for him.</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | S码 | 702-1261656-7633815</div>
+          <div class="note-text">La veste est trop grande pour Monique.</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | S码 | 701-7561341-8590600</div>
+          <div class="note-text">too big for my dog</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | XS码 | 701-8538452-8817042</div>
+          <div class="note-text">Much smaller then description</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | L码 | 702-0145984-6453834</div>
+          <div class="note-text">Wrong size</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | M码 | 701-2644346-9929837</div>
+          <div class="note-text">Too big for my dog who was between sizes, keeping the small size and returning the medium size</div>
+        </div><div class="sub-section-label" style="margin-top:16px;">MISSED_ESTIMATED_DELIVERY(超出预计运送时间)</div><div class="note-item">
+          <div class="note-meta">TC1010 | XL码 | 112-6931154-6717012</div>
+          <div class="note-text">Delivery Issue|Item was late|We needed it for a trip</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | L码 | 112-1666486-3070612</div>
+          <div class="note-text">The product arrived too late.</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | XS码 | 113-6855693-3302666</div>
+          <div class="note-text">Delivery Issue|Item was late|Going on vacation, leaving before it will come.</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | XL码 | 112-0110798-2320279</div>
+          <div class="note-text">Came too late</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1006 | S码 | 112-2689074-3118652</div>
+          <div class="note-text">Delivery Issue|Item was late|Never came</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | XL码 | 111-1711469-5752246</div>
+          <div class="note-text">Delivery Issue|Item was late|10 days late</div>
+        </div><div class="sub-section-label" style="margin-top:16px;">QUALITY_UNACCEPTABLE(质量未达到期望)</div><div class="note-item">
+          <div class="note-meta">TC1010 | M码 | 701-8741371-5783433</div>
+          <div class="note-text">does not even make my 18 lbs dog float</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | S码 | 701-4501624-1609815</div>
+          <div class="note-text">Didn&#39;t fit as expected</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | XL码 | 702-9551730-3357002</div>
+          <div class="note-text">Mon chien a peur</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | S码 | 701-6973431-4020239</div>
+          <div class="note-text">to large</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | L码 | 702-6263086-5704248</div>
+          <div class="note-text">Pas comme convenu</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | S码 | 702-9444392-3113016</div>
+          <div class="note-text">Trop petit</div>
+        </div><div class="sub-section-label" style="margin-top:16px;">APPAREL_STYLE(服装-款式)</div><div class="note-item">
+          <div class="note-meta">TC1010 | L码 | 113-5204649-0677013</div>
+          <div class="note-text">Doesn’t fit</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | XL码 | 111-9469202-3546665</div>
+          <div class="note-text">Fin doesn’t stand up</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | L码 | 111-9469202-3546665</div>
+          <div class="note-text">Fin doesn’t stand up</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1006 | S码 | 112-2763025-3737808</div>
+          <div class="note-text">not fit all</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1006 | XS码 | 112-2763025-3737808</div>
+          <div class="note-text">not fit</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | M码 | 111-5278042-2320218</div>
+          <div class="note-text">Shark fin doesn’t stand up. Falls to side.</div>
+        </div><div class="sub-section-label" style="margin-top:16px;">FOUND_BETTER_PRICE(发现更优惠的价格)</div><div class="note-item">
+          <div class="note-meta">TC1006 | XS码 | 113-8326208-6577830</div>
+          <div class="note-text">No</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | XL码 | 114-5712584-7478650</div>
+          <div class="note-text">Changed Mind|Found a better price</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | S码 | 114-5155978-5219419</div>
+          <div class="note-text">Changed Mind|Found a better price</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | XS码 | 114-7913156-3312253</div>
+          <div class="note-text">Found one cheaper</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | XS码 | 114-7970289-8740234</div>
+          <div class="note-text">Changed Mind|Found a better price</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | S码 | 113-6234860-4697825</div>
+          <div class="note-text">Sale</div>
+        </div><div class="sub-section-label" style="margin-top:16px;">SWITCHEROO(与原商品不符)</div><div class="note-item">
+          <div class="note-meta">TC1010 | M码 | 112-6104238-4064233</div>
+          <div class="note-text">Wrong size</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | M码 | 111-5279246-2883422</div>
+          <div class="note-text">I ordered a size medium and received a size large</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | XL码 | 112-1146593-3934607</div>
+          <div class="note-text">Too big</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | XL码 | 113-4018696-7293007</div>
+          <div class="note-text">Received Wrong Item|Received the wrong size I ordered an extra large and I received an extra small</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1006 | S码 | 113-7519293-5850655</div>
+          <div class="note-text">Doesn&#39;t fit</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | S码 | 114-6423525-3698668</div>
+          <div class="note-text">Received Wrong Item|The bag the life jacket was in said small, but the life jacket itself is labeled as extra small. And it is definitely an extra small.</div>
+        </div><div class="sub-section-label" style="margin-top:16px;">DAMAGED_BY_FC(运营中心对残损负责)</div><div class="note-item">
+          <div class="note-meta">TC1010 | L码 | 114-9253600-5531451</div>
+          <div class="note-text">Damaged|No|2 buckles are missing, the straps are torn (where the buckles should be), wear on the material, item is definitely not new.</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | L码 | 111-9729495-4397858</div>
+          <div class="note-text">Damaged|No|Buckles missing, clearly torn off</div>
+        </div><div class="note-item">
+          <div class="note-meta">TC1010 | M码 | 113-4178876-2756212</div>
+          <div class="note-text">Damaged|No|Velcro doesn’t work</div>
+        </div><div class="sub-section-label" style="margin-top:16px;">UNAUTHORIZED_PURCHASE(未授权购买)</div><div class="note-item">
+          <div class="note-meta">TC1010 | XS码 | 112-2421978-4885041</div>
+          <div class="note-text">Ordering Issue|Accidental purchase</div>
+        </div>  </div>
+</div>
+
+<div class="section">
+  <div class="section-title">退货改进建议与行动计划</div>
+  <div class="suggestion-card p0">
+    <div class="suggestion-header">
+      <span class="badge badge-p0">P0</span>
+      <span class="suggestion-title">TC1014退货率最高</span>
+    </div>
+    <div class="suggestion-desc">TC1014退货率13.36%为5款产品最高，"太小"17条占45.9%</div>
+    <div class="suggestion-action">📋 立即复核尺寸表，重点检查XS/L码；Listing增加详细测量指南；考虑暂停广告投放直到尺码问题解决</div>
+    <div class="suggestion-meta">
+      <span>🎯 影响范围：TC1014全尺码</span>
+      <span>📉 预期退货率下降：2-3%</span>
+    </div>
+  </div>
+  <div class="suggestion-card p0">
+    <div class="suggestion-header">
+      <span class="badge badge-p0">P0</span>
+      <span class="suggestion-title">TC1010退货量+退货率双高</span>
+    </div>
+    <div class="suggestion-desc">退货1140条(退货率12.58%)，"太小"491+"太大"244，尺码问题占64.5%</div>
+    <div class="suggestion-action">📋 重新测量更新尺寸表；XS码太大退货212条需增大实际尺寸；NOT_COMPATIBLE 25条排查兼容性；DEFECTIVE 67条质检改进</div>
+    <div class="suggestion-meta">
+      <span>🎯 影响范围：TC1010全尺码，尤其XS和L码</span>
+      <span>📉 预期退货率下降：2-3%</span>
+    </div>
+  </div>
+  <div class="suggestion-card p0">
+    <div class="suggestion-header">
+      <span class="badge badge-p0">P0</span>
+      <span class="suggestion-title">尺码偏小问题（全产品）</span>
+    </div>
+    <div class="suggestion-desc">"服装-太小"631条(占退货42.5%)，XS码太小152条、L码太小177条</div>
+    <div class="suggestion-action">📋 重新校准全产品线尺寸表；Listing添加"如何测量你的狗狗"指南；包装内附尺码推荐卡；尺寸表增加体重推荐区间</div>
+    <div class="suggestion-meta">
+      <span>🎯 影响范围：所有产品，XS和L码最严重</span>
+      <span>📉 预期退货率下降：3-5%</span>
+    </div>
+  </div>
+  <div class="suggestion-card p1">
+    <div class="suggestion-header">
+      <span class="badge badge-p1">P1</span>
+      <span class="suggestion-title">S码和XL码偏大问题</span>
+    </div>
+    <div class="suggestion-desc">S码太大退货129条(占S码38.5%)，XL码太大退货88条(占XL码49.4%)</div>
+    <div class="suggestion-action">📋 复核S码实际尺寸是否偏大；XL码太大退货占近半需检查；优化尺码推荐逻辑</div>
+    <div class="suggestion-meta">
+      <span>🎯 影响范围：TC1010(S码129条)、TC1006(S码44条)</span>
+      <span>📉 预期退货率下降：1-2%</span>
+    </div>
+  </div>
+  <div class="suggestion-card p1">
+    <div class="suggestion-header">
+      <span class="badge badge-p1">P1</span>
+      <span class="suggestion-title">产品质量-瑕疵</span>
+    </div>
+    <div class="suggestion-desc">DEFECTIVE 82条+QUALITY_UNACCEPTABLE 17条=99条质量退货</div>
+    <div class="suggestion-action">📋 排查TC1010生产工艺；收集瑕疵退货图片分类归因；与供应商沟通改进；加强入库前质检</div>
+    <div class="suggestion-meta">
+      <span>🎯 影响范围：TC1010占81条(67+14)最严重</span>
+      <span>📉 预期退货率下降：0.5-1%</span>
+    </div>
+  </div>
+  <div class="suggestion-card p1">
+    <div class="suggestion-header">
+      <span class="badge badge-p1">P1</span>
+      <span class="suggestion-title">与描述不一致</span>
+    </div>
+    <div class="suggestion-desc">NOT_AS_DESCRIBED 77条+SWITCHEROO 11条=88条</div>
+    <div class="suggestion-action">📋 审查Listing图片与实物一致性；检查材质、颜色、功能描述；更新A+页面信息</div>
+    <div class="suggestion-meta">
+      <span>🎯 影响范围：TC1010占65条，各尺码均匀分布</span>
+      <span>📉 预期退货率下降：0.5-1%</span>
+    </div>
+  </div>
+  <div class="suggestion-card p2">
+    <div class="suggestion-header">
+      <span class="badge badge-p2">P2</span>
+      <span class="suggestion-title">不想要的商品</span>
+    </div>
+    <div class="suggestion-desc">UNWANTED_ITEM 139条，S码46条最多</div>
+    <div class="suggestion-action">📋 优化产品主图和卖点；Listing明确适用场景；分析是否存在过度营销</div>
+    <div class="suggestion-meta">
+      <span>🎯 影响范围：TC1010占103条</span>
+      <span>📉 预期退货率下降：0.5-1%</span>
+    </div>
+  </div>
+  <div class="suggestion-card p2">
+    <div class="suggestion-header">
+      <span class="badge badge-p2">P2</span>
+      <span class="suggestion-title">物流问题</span>
+    </div>
+    <div class="suggestion-desc">物流相关退货41条(超出运送时间17+无法送达18+FC损坏6)</div>
+    <div class="suggestion-action">📋 检查FBA库存分布；关注配送时效；对FC损坏申请赔偿</div>
+    <div class="suggestion-meta">
+      <span>🎯 影响范围：主要集中在TC1010</span>
+      <span>📉 预期退货率下降：0.3%</span>
+    </div>
+  </div>
+  <div class="suggestion-card p3">
+    <div class="suggestion-header">
+      <span class="badge badge-p3">P3</span>
+      <span class="suggestion-title">TC1045退货率最低</span>
+    </div>
+    <div class="suggestion-desc">TC1045退货率9.96%为5款最低</div>
+    <div class="suggestion-action">📋 分析TC1045的尺寸表是否更准确；将其尺寸测量方法推广到其他产品</div>
+    <div class="suggestion-meta">
+      <span>🎯 影响范围：TC1045</span>
+      <span>📉 预期退货率下降：-</span>
+    </div>
+  </div>
+</div>
+
+<div class="footer">
+  <p>亚马逊FBA退货分析报告 — 狗狗救生衣类目 | 生成时间：2026-08-08</p>
+  <p>数据源：退货(FBA)订单导出 | 总退货1484条 | 总销量12,332件 | 整体退货率12.03%</p>
+</div>
+
+</div>
+
+<script>
+function toggleSection(el, id) {
+  el.classList.toggle('collapsed');
+  document.getElementById(id).classList.toggle('show');
+}
+
+// Chart data
+const productLabels = ["TC1014", "TC1010", "TC1017", "TC1006", "TC1045"];
+const productRates = [13.36, 12.58, 10.44, 10.26, 9.96];
+const productSales = [277, 9063, 479, 2262, 251];
+const productReturns = [37, 1140, 50, 232, 25];
+
+const reasonLabels = ["APPAREL_TOO_SMALL", "APPAREL_TOO_LARGE", "UNWANTED_ITEM", "DEFECTIVE", "NOT_AS_DESCRIBED", "ORDERED_WRONG_ITEM", "MISORDERED", "NOT_COMPATIBLE", "NO_REASON_GIVEN", "MISSED_ESTIMATED_DELIVERY"];
+const reasonCounts = [631, 341, 139, 82, 77, 37, 30, 25, 24, 17];
+
+const sizeLabels = ["XS", "S", "M", "L", "XL"];
+const sizeTooLarge = [27, 129, 47, 50, 88];
+const sizeTooSmall = [152, 71, 210, 177, 21];
+
+// Chart 1: Return Rate
+new Chart(document.getElementById('chartRate'), {
+  type: 'bar',
+  data: {
+    labels: productLabels,
+    datasets: [{
+      label: '退货率(%)',
+      data: productRates,
+      backgroundColor: productRates.map(r => r >= 12 ? '#FF4444' : (r >= 10 ? '#ED7D31' : '#00A651')),
+      borderRadius: 6
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: { y: { beginAtZero: true, title: { display: true, text: '退货率(%)' } } }
+  }
+});
+
+// Chart 2: Volume
+new Chart(document.getElementById('chartVolume'), {
+  type: 'bar',
+  data: {
+    labels: productLabels,
+    datasets: [
+      { label: '销量', data: productSales, backgroundColor: '#4472C4', borderRadius: 6, yAxisID: 'y' },
+      { label: '退货量', data: productReturns, backgroundColor: '#FF4444', borderRadius: 6, yAxisID: 'y1' }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    scales: {
+      y: { type: 'linear', position: 'left', title: { display: true, text: '销量' } },
+      y1: { type: 'linear', position: 'right', title: { display: true, text: '退货量' }, grid: { drawOnChartArea: false } }
+    }
+  }
+});
+
+// Chart 3: Reasons
+new Chart(document.getElementById('chartReason'), {
+  type: 'bar',
+  data: {
+    labels: reasonLabels,
+    datasets: [{
+      label: '退货记录数',
+      data: reasonCounts,
+      backgroundColor: ['#FF4444','#FF6B6B','#FFA500','#FFD700','#87CEEB','#98D8C8','#90EE90','#DDA0DD','#FFB6C1','#E0E0E0'],
+      borderRadius: 4
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: { x: { beginAtZero: true } }
+  }
+});
+
+// Chart 4: Size too large vs too small
+new Chart(document.getElementById('chartSize'), {
+  type: 'bar',
+  data: {
+    labels: sizeLabels,
+    datasets: [
+      { label: '太大退货', data: sizeTooLarge, backgroundColor: '#ED7D31', borderRadius: 4 },
+      { label: '太小退货', data: sizeTooSmall, backgroundColor: '#FF4444', borderRadius: 4 }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    scales: { y: { beginAtZero: true } }
+  }
+});
+</script>
+</body>
+</html>
